@@ -1,22 +1,736 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>VIP Games Hub</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
+        import { getDatabase, ref, set, push, onValue, update, remove, get } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBTNOjDN5IX4cRVTd1-RIFwQs6qB3bzkZ8",
+            authDomain: "chat-b74e5.firebaseapp.com",
+            databaseURL: "https://chat-b74e5-default-rtdb.firebaseio.com",
+            projectId: "chat-b74e5",
+            storageBucket: "chat-b74e5.firebasestorage.app",
+            messagingSenderId: "875546915177",
+            appId: "1:875546915177:web:b90991ddac41e221808df8"
+        };
+
+        const app_fb = initializeApp(firebaseConfig);
+        const db = getDatabase(app_fb);
+        window.fb = { ref, set, push, onValue, update, remove, get, db };
+    </script>
+
+    <style>
+        :root { --primary: #6366f1; --secondary: #f43f5e; --bg: #0b0f1a; --card: #1e293b; --text: #f8fafc; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'Cairo', sans-serif; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+
+        .app-container { width: 100%; max-width: 500px; height: 100dvh; margin: 0 auto; position: relative; display: flex; flex-direction: column; }
+        .screen { flex: 1; display: none; padding: 20px; overflow: hidden; position: relative; }
+        .screen.active { display: flex; flex-direction: column; }
+
+        .scrollable { flex: 1; overflow-y: auto; padding-bottom: 80px; }
+        .scrollable::-webkit-scrollbar { width: 0; }
+
+        .glass { background: var(--card); border-radius: 15px; padding: 15px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.05); }
+        .btn { background: var(--primary); color: white; border: none; padding: 12px; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; text-align: center; }
+        .btn:active { transform: scale(0.95); }
+        .btn-sec { background: var(--secondary); }
+        .btn-sm { padding: 8px 15px; font-size: 0.9rem; }
+        .btn-danger { background: #dc2626; }
+
+        input { width: 100%; padding: 12px; border-radius: 10px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: white; margin-bottom: 10px; outline: none; }
+
+        .nav-bar { position: absolute; bottom: 0; width: 100%; background: #0f172a; height: 70px; display: flex; justify-content: space-around; align-items: center; border-top: 1px solid rgba(255,255,255,0.1); z-index: 100; }
+        .nav-item { color: #64748b; text-align: center; font-size: 0.7rem; flex: 1; cursor: pointer; }
+        .nav-item i { font-size: 1.4rem; display: block; margin-bottom: 2px; }
+        .nav-item.active { color: var(--primary); }
+
+        .board-container { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; }
+        .xo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 320px; aspect-ratio: 1; }
+        .cell { background: var(--card); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; font-weight: 900; cursor: pointer; }
+
+        #dots-game { position: relative; width: 300px; height: 300px; touch-action: none; background: #1e293b; border-radius: 10px; margin: auto; }
+        .dot { position: absolute; width: 10px; height: 10px; background: white; border-radius: 50%; z-index: 5; }
+        .line { position: absolute; background: rgba(255,255,255,0.1); cursor: pointer; z-index: 4; }
+        .line::after { content: ''; position: absolute; top:-15px; bottom:-15px; left:-15px; right:-15px; z-index:6; }
+        .line.active { pointer-events: none; }
+        .line.active::after { display: none; }
+        .line.p1 { background: var(--primary); box-shadow: 0 0 10px var(--primary); }
+        .line.p2 { background: var(--secondary); box-shadow: 0 0 10px var(--secondary); }
+        .box { position: absolute; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.2rem; z-index: 2; opacity: 0.7; }
+        .box.p1 { background: var(--primary); }
+        .box.p2 { background: var(--secondary); }
+
+        .rank-card { display: flex; align-items: center; gap: 15px; padding: 12px; background: rgba(255,255,255,0.03); border-radius: 12px; margin-bottom: 8px; }
+        .rank-num { font-weight: 900; color: var(--primary); width: 30px; }
+
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: var(--secondary); padding: 10px 20px; border-radius: 10px; z-index: 2000; display: none; text-align: center; width: 80%; }
+        #request-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 3000; display: none; align-items: center; justify-content: center; }
+        .modal-content { background: var(--card); padding: 25px; border-radius: 15px; text-align: center; width: 80%; }
+    </style>
 </head>
 <body>
-    <header>
-        <h1>Welcome to the VIP Games Hub</h1>
-    </header>
-    <main>
-        <section>
-            <h2>About Us</h2>
-            <p>The VIP Games Hub offers a variety of games for enthusiastic players.</p>
-        </section>
-    </main>
-    <footer>
-        <p>&copy; 2026 VIP Games Hub. All Rights Reserved.</p>
-    </footer>
+
+    <div id="toast"></div>
+
+    <div id="request-modal">
+        <div class="modal-content">
+            <h3 id="req-msg">لاعب يريد الانضمام!</h3>
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button class="btn" style="flex:1" onclick="gameApp.answerRequest(true)">قبول</button>
+                <button class="btn btn-sec" style="flex:1" onclick="gameApp.answerRequest(false)">رفض</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        
+        <div id="scr-login" class="screen active">
+            <div style="text-align:center; margin-top: 60px;">
+                <h1 style="font-size: 2.5rem; color: var(--primary); margin-bottom: 0;">PRO HUB</h1>
+            </div>
+            <div class="glass" style="margin-top: 30px;">
+                <input type="text" id="login-name" placeholder="اسم المستخدم (4-12 حرف)" maxlength="12">
+                <input type="password" id="login-pass" placeholder="كلمة المرور (4-12 حرف)" maxlength="12">
+                <button class="btn" style="width:100%" onclick="gameApp.login()">دخول</button>
+            </div>
+        </div>
+
+        <div id="scr-home" class="screen">
+            <h3>مرحباً، <span id="u-name">...</span></h3>
+            <div class="glass" style="display:flex; justify-content: space-around; text-align: center;">
+                <div><small>XP</small><div id="u-xp" style="font-weight:900">0</div></div>
+                <div><small>العملات</small><div id="u-coins" style="font-weight:900; color: gold;">0</div></div>
+            </div>
+            <h4 style="margin-top:20px;">اختر لعبة:</h4>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                <div class="glass" onclick="gameApp.startLobby('xo')" style="text-align:center;">
+                    <i class="fas fa-times fa-2x" style="color:var(--primary)"></i><br><b>إكس أو</b>
+                </div>
+                <div class="glass" onclick="gameApp.startLobby('dots')" style="text-align:center;">
+                    <i class="fas fa-border-all fa-2x" style="color:#10b981"></i><br><b>المربعات والنقاط</b>
+                </div>
+            </div>
+        </div>
+
+        <div id="scr-leader" class="screen">
+            <h3 style="text-align:center;"><i class="fas fa-trophy" style="color:gold"></i> المتصدرين</h3>
+            <div id="leader-list" class="scrollable"></div>
+        </div>
+
+        <div id="scr-social" class="screen">
+            <h3>الدردشة العامة</h3>
+            <div id="chat-box" class="scrollable" style="background: rgba(0,0,0,0.2); border-radius:10px; padding:10px;"></div>
+            <div style="display:flex; gap:5px; margin-top:10px; margin-bottom: 80px;">
+                <input type="text" id="chat-input" placeholder="اكتب رسالة..." style="margin:0;" maxlength="200">
+                <button class="btn" onclick="gameApp.sendMsg()"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+
+        <div id="scr-lobby" class="screen">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <button class="btn btn-sec" onclick="gameApp.nav('home')">رجوع</button>
+                <h4 id="lobby-title">اللوبي</h4>
+            </div>
+            <button class="btn" style="width:100%; margin: 15px 0;" onclick="gameApp.createRoom()">+ إنشاء غرفة</button>
+            <div id="room-list" class="scrollable"></div>
+        </div>
+
+        <div id="scr-game" class="screen">
+            <div class="glass" style="display:flex; justify-content:space-between; align-items:center; text-align:center;">
+                <div style="color:var(--primary)"><small id="p1-n">...</small><br><b id="p1-s">0</b></div>
+                <div style="font-weight:900;">VS</div>
+                <div style="color:var(--secondary)"><small id="p2-n">...</small><br><b id="p2-s">0</b></div>
+            </div>
+            <div id="game-status" style="text-align:center; margin: 10px; font-weight:bold; color:gold;">بانتظار اللاعب...</div>
+            
+            <div class="board-container" id="board-container"></div>
+
+            <button class="btn btn-sec" style="margin-bottom: 80px;" onclick="gameApp.exitRoom()">خروج / انسحاب</button>
+        </div>
+
+        <div class="nav-bar" id="main-nav" style="display:none;">
+            <div class="nav-item active" onclick="gameApp.nav('home')"><i class="fas fa-home"></i>الرئيسية</div>
+            <div class="nav-item" onclick="gameApp.nav('leader')"><i class="fas fa-crown"></i>المتصدرين</div>
+            <div class="nav-item" onclick="gameApp.nav('social')"><i class="fas fa-comment"></i>شات</div>
+        </div>
+    </div>
+
+    <script>
+        // ========== إعدادات إضافية ==========
+        const ADMIN_USER = "Youssef";            // اسم المشرف الذي يملك صلاحيات الحذف والحظر
+        const MIN_NAME_LEN = 4;
+        const MAX_NAME_LEN = 12;
+        const BAD_WORDS = ["قود", "تقود", "دور تقود", "قحبه", "منيوك", "كس", "قحبة", "شرموط"];
+
+        const gameApp = {
+            user: null, 
+            currentRoom: null, 
+            role: null, 
+            gameType: null,
+            reqListener: null, 
+            pendingReqUser: null,
+            dotsConfig: { rows: 5, cols: 5, spacing: 60, dotSize: 10 },
+            bannedListener: null,
+
+            // دالة لتنظيف النص من أي هجمات XSS
+            escapeHTML(str) {
+                if (!str) return '';
+                return str.replace(/[&<>'"]/g, tag => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+                }[tag]));
+            },
+
+            toast(msg) {
+                const t = document.getElementById('toast');
+                t.innerText = msg; 
+                t.style.display = 'block';
+                setTimeout(() => t.style.display = 'none', 3000);
+            },
+
+            // التحقق من أن الاسم غير محظور
+            async checkBanned(username) {
+                const bannedRef = window.fb.ref(window.fb.db, 'banned/' + username);
+                const snap = await window.fb.get(bannedRef);
+                return snap.exists();
+            },
+
+            async login() {
+                let name = document.getElementById('login-name').value.trim();
+                const pass = document.getElementById('login-pass').value.trim();
+                
+                // التحقق من طول الاسم وكلمة المرور
+                if (name.length < MIN_NAME_LEN || name.length > MAX_NAME_LEN) {
+                    return this.toast(`الاسم يجب أن يكون بين ${MIN_NAME_LEN} و ${MAX_NAME_LEN} حرفاً`);
+                }
+                if (pass.length < MIN_NAME_LEN || pass.length > MAX_NAME_LEN) {
+                    return this.toast(`كلمة المرور يجب أن تكون بين ${MIN_NAME_LEN} و ${MAX_NAME_LEN} حرفاً`);
+                }
+
+                // منع الرموز الخاصة في الاسم (لأمان المسارات في Firebase)
+                if (name.includes('.') || name.includes('#') || name.includes('$') || name.includes('[') || name.includes(']')) {
+                    return this.toast("الاسم لا يمكن أن يحتوي على . # $ [ ]");
+                }
+
+                // التحقق من الحظر
+                const isBanned = await this.checkBanned(name);
+                if (isBanned) {
+                    return this.toast("🚫 تم حظرك من قبل المسؤول");
+                }
+
+                name = this.escapeHTML(name); // تنظيف للعرض فقط
+
+                const ref = window.fb.ref(window.fb.db, 'players/' + name);
+                const snap = await window.fb.get(ref);
+
+                if(snap.exists()) {
+                    if(snap.val().pass !== pass) return this.toast("كلمة المرور خطأ");
+                    this.user = snap.val();
+                } else {
+                    this.user = { name, pass, xp: 0, coins: 100 };
+                    await window.fb.set(ref, this.user);
+                }
+                
+                document.getElementById('u-name').innerText = this.user.name;
+                document.getElementById('u-xp').innerText = this.user.xp || 0;
+                document.getElementById('u-coins').innerText = this.user.coins || 0;
+                
+                document.getElementById('main-nav').style.display = 'flex';
+                this.nav('home');
+                this.initChat();
+                this.listenBanned(); // مراقبة إذا تم حظر هذا المستخدم أثناء الجلسة
+            },
+
+            // مراقبة إذا تم حظر المستخدم الحالي أثناء استخدامه التطبيق
+            listenBanned() {
+                if (!this.user) return;
+                const bannedRef = window.fb.ref(window.fb.db, 'banned/' + this.user.name);
+                this.bannedListener = window.fb.onValue(bannedRef, (snap) => {
+                    if (snap.exists()) {
+                        this.toast("🚫 تم حظرك من قبل المسؤول، سيتم تسجيل خروجك.");
+                        setTimeout(() => {
+                            this.user = null;
+                            document.getElementById('main-nav').style.display = 'none';
+                            this.nav('login');
+                        }, 2000);
+                    }
+                });
+            },
+
+            nav(id) {
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                document.getElementById('scr-' + id).classList.add('active');
+                
+                document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+                const navItem = Array.from(document.querySelectorAll('.nav-item')).find(el => el.getAttribute('onclick').includes(`'${id}'`));
+                if(navItem) navItem.classList.add('active');
+
+                if(id === 'leader') this.loadLeaderboard();
+            },
+
+            async loadLeaderboard() {
+                const ref = window.fb.ref(window.fb.db, 'players');
+                const snap = await window.fb.get(ref);
+                const list = document.getElementById('leader-list');
+                list.innerHTML = "";
+                
+                let players = [];
+                snap.forEach(child => { 
+                    if (child.val() && child.val().name) players.push(child.val()); 
+                });
+
+                players.sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 100).forEach((p, index) => {
+                    const isAdmin = (this.user && this.user.name === ADMIN_USER);
+                    const isSelf = (this.user && this.user.name === p.name);
+                    list.innerHTML += `
+                        <div class="rank-card" id="player-${this.escapeHTML(p.name)}">
+                            <div class="rank-num">#${index + 1}</div>
+                            <div style="flex:1"><b>${this.escapeHTML(p.name)}</b></div>
+                            <div style="font-weight:bold; color:var(--primary)">${p.xp || 0} XP</div>
+                            ${isAdmin && !isSelf ? `<button class="btn btn-sm btn-danger" onclick="gameApp.banUser('${this.escapeHTML(p.name)}')"><i class="fas fa-ban"></i> حظر</button>` : ''}
+                        </div>`;
+                });
+            },
+
+            // حظر مستخدم
+            async banUser(username) {
+                if (this.user.name !== ADMIN_USER) return;
+                const ref = window.fb.ref(window.fb.db, 'banned/' + username);
+                await window.fb.set(ref, true);
+                this.toast(`تم حظر ${username}`);
+                // يمكن إزالة اللاعب من القائمة فوراً (اختياري)
+                const playerCard = document.getElementById(`player-${username}`);
+                if (playerCard) playerCard.style.opacity = '0.5';
+            },
+
+            initChat() {
+                window.fb.onValue(window.fb.ref(window.fb.db, 'chats'), (snap) => {
+                    const box = document.getElementById('chat-box');
+                    box.innerHTML = "";
+                    snap.forEach(m => {
+                        const msg = m.val();
+                        const msgId = m.key;
+                        const isAdmin = (this.user && this.user.name === ADMIN_USER);
+                        box.innerHTML += `
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div><b style="color:var(--primary)">${this.escapeHTML(msg.user)}:</b> ${this.escapeHTML(msg.text)}</div>
+                                ${isAdmin ? `<button class="btn btn-sm btn-danger" onclick="gameApp.deleteMessage('${msgId}')"><i class="fas fa-trash"></i></button>` : ''}
+                            </div>`;
+                    });
+                    box.scrollTop = box.scrollHeight;
+                });
+            },
+
+            // حذف رسالة محددة
+            async deleteMessage(msgId) {
+                if (this.user.name !== ADMIN_USER) return;
+                await window.fb.remove(window.fb.ref(window.fb.db, 'chats/' + msgId));
+                this.toast("تم حذف الرسالة");
+            },
+
+            async sendMsg() {
+                const inp = document.getElementById('chat-input');
+                let txt = inp.value.trim();
+                if(!txt) return;
+
+                const isBad = BAD_WORDS.some(word => txt.includes(word));
+                if(isBad) {
+                    this.toast("ممنوع استخدام كلمات غير لائقة.");
+                    inp.value = ""; 
+                    return;
+                }
+
+                txt = this.escapeHTML(txt);
+                window.fb.push(window.fb.ref(window.fb.db, 'chats'), { user: this.user.name, text: txt });
+                inp.value = "";
+            },
+
+            startLobby(game) {
+                this.gameType = game;
+                this.nav('lobby');
+                this.listenLobby();
+            },
+
+            listenLobby() {
+                window.fb.onValue(window.fb.ref(window.fb.db, 'rooms'), (snap) => {
+                    if(this.currentRoom) return; 
+                    const list = document.getElementById('room-list');
+                    list.innerHTML = "";
+                    snap.forEach(child => {
+                        const r = child.val();
+                        const roomId = child.key;
+                        if(r.type === this.gameType) {
+                            const isAdmin = (this.user && this.user.name === ADMIN_USER);
+                            // غرف في انتظار لاعب ثاني
+                            if(r.status === 'waiting') {
+                                list.innerHTML += `
+                                    <div class="glass" style="display:flex; justify-content:space-between; align-items:center;">
+                                        <b>غرفة ${this.escapeHTML(r.p1Name)}</b>
+                                        <div>
+                                            <button class="btn btn-sm" onclick="gameApp.sendJoinRequest('${roomId}')">طلب انضمام</button>
+                                            ${isAdmin ? `<button class="btn btn-sm btn-danger" onclick="gameApp.deleteRoom('${roomId}')"><i class="fas fa-trash"></i></button>` : ''}
+                                        </div>
+                                    </div>`;
+                            } 
+                            // غرف قيد اللعب أو منتهية
+                            else if (r.status === 'playing' || r.status === 'finished') {
+                                list.innerHTML += `
+                                    <div class="glass" style="display:flex; justify-content:space-between; align-items:center; opacity:0.8;">
+                                        <b>${this.escapeHTML(r.p1Name)} ⚔️ ${this.escapeHTML(r.p2Name)}</b>
+                                        <div>
+                                            <button class="btn btn-sec btn-sm" onclick="gameApp.spectate('${roomId}')">مشاهدة</button>
+                                            ${isAdmin ? `<button class="btn btn-sm btn-danger" onclick="gameApp.deleteRoom('${roomId}')"><i class="fas fa-trash"></i></button>` : ''}
+                                        </div>
+                                    </div>`;
+                            }
+                        }
+                    });
+                });
+            },
+
+            // حذف غرفة (للمشرف فقط)
+            async deleteRoom(roomId) {
+                if (this.user.name !== ADMIN_USER) return;
+                await window.fb.remove(window.fb.ref(window.fb.db, 'rooms/' + roomId));
+                this.toast("تم حذف الغرفة");
+            },
+
+            async createRoom() {
+                const roomId = 'room_' + Date.now();
+                this.currentRoom = roomId;
+                this.role = 'p1';
+                
+                let initialBoard = null;
+                if(this.gameType === 'xo') initialBoard = Array(9).fill("");
+                if(this.gameType === 'dots') initialBoard = { h: {}, v: {}, b: {} };
+
+                const data = {
+                    type: this.gameType, p1Name: this.user.name, p2Name: "...", status: "waiting",
+                    turn: this.user.name, scores: {p1:0, p2:0}, board: initialBoard, requests: {}
+                };
+                
+                await window.fb.set(window.fb.ref(window.fb.db, 'rooms/' + roomId), data);
+                this.nav('game');
+                this.listenGame();
+
+                // حذف الغرفة تلقائياً بعد 5 دقائق
+                setTimeout(async () => {
+                    const roomRef = window.fb.ref(window.fb.db, 'rooms/' + roomId);
+                    const snap = await window.fb.get(roomRef);
+                    if (snap.exists()) {
+                        if(this.currentRoom === roomId) {
+                            this.toast("انتهى وقت الغرفة (5 دقائق)، سيتم إغلاقها.");
+                        }
+                        await window.fb.remove(roomRef);
+                    }
+                }, 5 * 60 * 1000);
+
+                this.reqListener = window.fb.onValue(window.fb.ref(window.fb.db, `rooms/${roomId}/requests`), (snap) => {
+                    const reqs = snap.val();
+                    if(reqs) {
+                        const firstReqUser = Object.keys(reqs)[0];
+                        if(reqs[firstReqUser] === 'pending') {
+                            this.pendingReqUser = firstReqUser;
+                            document.getElementById('req-msg').innerText = `${this.escapeHTML(firstReqUser)} يطلب الانضمام!`;
+                            document.getElementById('request-modal').style.display = 'flex';
+                        }
+                    }
+                });
+            },
+
+            async sendJoinRequest(rid) {
+                this.toast("تم إرسال الطلب، في انتظار الموافقة...");
+                const reqRef = window.fb.ref(window.fb.db, `rooms/${rid}/requests/${this.user.name}`);
+                await window.fb.set(reqRef, 'pending');
+
+                const unsub = window.fb.onValue(window.fb.ref(window.fb.db, `rooms/${rid}`), (snap) => {
+                    const r = snap.val();
+                    if(!r) { unsub(); return; } 
+                    
+                    if(r.p2Name === this.user.name && (r.status === 'playing' || r.status === 'finished')) {
+                        unsub(); 
+                        this.currentRoom = rid; 
+                        this.role = 'p2';
+                        this.nav('game'); 
+                        this.listenGame();
+                    } else if (r.requests && r.requests[this.user.name] === 'rejected') {
+                        unsub(); 
+                        this.toast("تم رفض طلبك.");
+                        window.fb.remove(reqRef); 
+                    }
+                });
+            },
+
+            async answerRequest(accept) {
+                document.getElementById('request-modal').style.display = 'none';
+                if(!this.pendingReqUser) return;
+
+                if(accept) {
+                    await window.fb.update(window.fb.ref(window.fb.db, 'rooms/' + this.currentRoom), {
+                        p2Name: this.pendingReqUser, status: "playing"
+                    });
+                    await window.fb.remove(window.fb.ref(window.fb.db, `rooms/${this.currentRoom}/requests`));
+                } else {
+                    await window.fb.update(window.fb.ref(window.fb.db, `rooms/${this.currentRoom}/requests`), {
+                        [this.pendingReqUser]: 'rejected'
+                    });
+                }
+                this.pendingReqUser = null;
+            },
+
+            spectate(rid) {
+                this.currentRoom = rid;
+                this.role = 'spectator';
+                this.nav('game');
+                this.listenGame();
+                this.toast("أنت الآن تشاهد المباراة");
+            },
+
+            listenGame() {
+                window.fb.onValue(window.fb.ref(window.fb.db, 'rooms/' + this.currentRoom), (snap) => {
+                    const r = snap.val();
+                    if(!r) return this.exitRoom(true); 
+
+                    document.getElementById('p1-n').innerText = this.escapeHTML(r.p1Name);
+                    document.getElementById('p2-n').innerText = this.escapeHTML(r.p2Name);
+                    document.getElementById('p1-s').innerText = r.scores.p1;
+                    document.getElementById('p2-s').innerText = r.scores.p2;
+
+                    const statusTxt = document.getElementById('game-status');
+                    
+                    if(r.status === 'playing') {
+                        if(this.role === 'spectator') statusTxt.innerText = `دور ${this.escapeHTML(r.turn)}`;
+                        else statusTxt.innerText = r.turn === this.user.name ? "دورك الآن!" : "انتظر الخصم...";
+                    } else if (r.status === 'finished') {
+                        if (r.winnerName === 'draw') {
+                            statusTxt.innerText = "⚖️ تعادل! جولة جديدة ستبدأ...";
+                        } else {
+                            statusTxt.innerText = `🎉 فاز ${this.escapeHTML(r.winnerName)} 🎉`;
+                        }
+                    } else {
+                        statusTxt.innerText = "بانتظار انضمام الخصم...";
+                    }
+
+                    this.syncBoard(r);
+                });
+            },
+
+            syncBoard(roomData) {
+                const container = document.getElementById('board-container');
+                
+                if(this.gameType === 'xo') {
+                    if(!document.querySelector('.xo-grid')) {
+                        container.innerHTML = `<div class="xo-grid">${Array(9).fill('').map((_,i) => `<div class="cell" onclick="gameApp.playXO(${i})"></div>`).join('')}</div>`;
+                    }
+                    const cells = document.querySelectorAll('.cell');
+                    roomData.board.forEach((val, i) => {
+                        cells[i].innerText = val;
+                        cells[i].style.color = val === 'X' ? 'var(--primary)' : 'var(--secondary)';
+                    });
+                }
+                
+                if(this.gameType === 'dots') {
+                    if(!document.getElementById('dots-game')) this.initDotsUI();
+                    this.updateDotsUI(roomData.board);
+                }
+            },
+
+            async playXO(idx) {
+                if(this.role === 'spectator') return;
+                const ref = window.fb.ref(window.fb.db, 'rooms/' + this.currentRoom);
+                const snap = await window.fb.get(ref);
+                const r = snap.val();
+
+                if(!r || r.status !== 'playing' || r.turn !== this.user.name || r.board[idx] !== "") return;
+
+                let newBoard = [...r.board];
+                newBoard[idx] = this.role === 'p1' ? 'X' : 'O';
+
+                const winPatterns = [
+                    [0,1,2], [3,4,5], [6,7,8], 
+                    [0,3,6], [1,4,7], [2,5,8], 
+                    [0,4,8], [2,4,6]           
+                ];
+
+                let isWin = false;
+                for(let p of winPatterns) {
+                    if(newBoard[p[0]] !== "" && newBoard[p[0]] === newBoard[p[1]] && newBoard[p[1]] === newBoard[p[2]]) {
+                        isWin = true;
+                        break;
+                    }
+                }
+
+                let isDraw = !newBoard.includes("") && !isWin;
+
+                if(isWin) {
+                    let newScores = {...r.scores};
+                    newScores[this.role]++; 
+                    
+                    await window.fb.update(ref, { 
+                        board: newBoard, status: 'finished', winnerName: this.user.name, scores: newScores
+                    });
+
+                    setTimeout(async () => {
+                        const snapCheck = await window.fb.get(ref);
+                        if(snapCheck.exists()) {
+                            await window.fb.update(ref, {
+                                board: Array(9).fill(""), status: 'playing', turn: this.role === 'p1' ? r.p2Name : r.p1Name 
+                            });
+                        }
+                    }, 2000);
+
+                } else if(isDraw) {
+                    await window.fb.update(ref, { board: newBoard, status: 'finished', winnerName: 'draw' });
+
+                    setTimeout(async () => {
+                        const snapCheck = await window.fb.get(ref);
+                        if(snapCheck.exists()) {
+                            await window.fb.update(ref, {
+                                board: Array(9).fill(""), status: 'playing', turn: this.role === 'p1' ? r.p2Name : r.p1Name
+                            });
+                        }
+                    }, 2000);
+
+                } else {
+                    const nextTurn = this.role === 'p1' ? r.p2Name : r.p1Name;
+                    await window.fb.update(ref, { board: newBoard, turn: nextTurn });
+                }
+            },
+
+            initDotsUI() {
+                const c = this.dotsConfig;
+                const container = document.getElementById('board-container');
+                container.innerHTML = `<div id="dots-game" style="width:${c.cols*c.spacing}px; height:${c.rows*c.spacing}px;"></div>`;
+                const gameDiv = document.getElementById('dots-game');
+
+                for(let r=0; r<=c.rows; r++) {
+                    for(let col=0; col<=c.cols; col++) {
+                        const d = document.createElement('div'); d.className='dot';
+                        d.style.top = `${r*c.spacing - c.dotSize/2}px`; d.style.left = `${col*c.spacing - c.dotSize/2}px`;
+                        gameDiv.appendChild(d);
+                    }
+                }
+                for(let r=0; r<=c.rows; r++) {
+                    for(let col=0; col<c.cols; col++) {
+                        const l = document.createElement('div'); l.className='line h'; l.id = `h-${r}-${col}`;
+                        l.style.top = `${r*c.spacing - 3}px`; l.style.left = `${col*c.spacing}px`;
+                        l.style.width = `${c.spacing}px`; l.style.height = `6px`;
+                        l.onclick = () => this.playDots('h', r, col);
+                        gameDiv.appendChild(l);
+                    }
+                }
+                for(let r=0; r<c.rows; r++) {
+                    for(let col=0; col<=c.cols; col++) {
+                        const l = document.createElement('div'); l.className='line v'; l.id = `v-${r}-${col}`;
+                        l.style.top = `${r*c.spacing}px`; l.style.left = `${col*c.spacing - 3}px`;
+                        l.style.height = `${c.spacing}px`; l.style.width = `6px`;
+                        l.onclick = () => this.playDots('v', r, col);
+                        gameDiv.appendChild(l);
+                    }
+                }
+            },
+
+            updateDotsUI(board) {
+                if(!board) return;
+                const c = this.dotsConfig;
+                const gameDiv = document.getElementById('dots-game');
+
+                Object.keys(board.h || {}).forEach(k => {
+                    const el = document.getElementById(`h-${k}`);
+                    if(el && !el.classList.contains('active')) el.classList.add('active', board.h[k]);
+                });
+                Object.keys(board.v || {}).forEach(k => {
+                    const el = document.getElementById(`v-${k}`);
+                    if(el && !el.classList.contains('active')) el.classList.add('active', board.v[k]);
+                });
+                Object.keys(board.b || {}).forEach(k => {
+                    if(!document.getElementById(`b-${k}`)) {
+                        const [r, col] = k.split('-');
+                        const box = document.createElement('div');
+                        box.id = `b-${k}`; box.className = `box ${board.b[k]}`;
+                        box.innerText = board.b[k] === 'p1' ? 'A' : 'B';
+                        box.style.top = `${r*c.spacing}px`; box.style.left = `${col*c.spacing}px`;
+                        box.style.width = `${c.spacing}px`; box.style.height = `${c.spacing}px`;
+                        gameDiv.appendChild(box);
+                    }
+                });
+            },
+
+            async playDots(type, r, c) {
+                if(this.role === 'spectator') return;
+                const ref = window.fb.ref(window.fb.db, 'rooms/' + this.currentRoom);
+                const snap = await window.fb.get(ref);
+                const room = snap.val();
+
+                if(!room || room.status !== 'playing' || room.turn !== this.user.name) return;
+                
+                if(!room.board) room.board = {h:{}, v:{}, b:{}};
+                if(!room.board.h) room.board.h = {};
+                if(!room.board.v) room.board.v = {};
+                if(!room.board.b) room.board.b = {};
+                
+                const key = `${r}-${c}`;
+                if(room.board[type] && room.board[type][key]) return;
+
+                room.board[type][key] = this.role;
+
+                let boxesFormed = 0;
+                let newScores = {...room.scores};
+                
+                const checkB = (br, bc) => {
+                    if(room.board.h[`${br}-${bc}`] && room.board.h[`${br+1}-${bc}`] &&
+                       room.board.v[`${br}-${bc}`] && room.board.v[`${br}-${bc+1}`]) {
+                        if(!room.board.b[`${br}-${bc}`]) {
+                            room.board.b[`${br}-${bc}`] = this.role;
+                            newScores[this.role]++;
+                            boxesFormed++;
+                        }
+                    }
+                };
+
+                if(type === 'h') {
+                    if(r > 0) checkB(r-1, c);
+                    if(r < this.dotsConfig.rows) checkB(r, c);
+                } else {
+                    if(c > 0) checkB(r, c-1);
+                    if(c < this.dotsConfig.cols) checkB(r, c);
+                }
+
+                const nextTurn = boxesFormed > 0 ? this.user.name : (this.role === 'p1' ? room.p2Name : room.p1Name);
+                await window.fb.update(ref, { board: room.board, turn: nextTurn, scores: newScores });
+            },
+
+            async exitRoom(wasDeleted = false) {
+                if(this.role === 'spectator') {
+                    this.currentRoom = null;
+                    this.role = null;
+                    document.getElementById('board-container').innerHTML = ''; 
+                    if(!wasDeleted) this.nav('home');
+                    return;
+                }
+
+                if(this.currentRoom && this.role === 'p1') {
+                    await window.fb.remove(window.fb.ref(window.fb.db, 'rooms/' + this.currentRoom));
+                } else if(this.currentRoom && this.role === 'p2') {
+                    await window.fb.update(window.fb.ref(window.fb.db, 'rooms/' + this.currentRoom), {
+                        p2Name: "...", status: "waiting"
+                    });
+                }
+                
+                this.currentRoom = null;
+                this.role = null;
+                document.getElementById('board-container').innerHTML = ''; 
+                if(!wasDeleted) this.nav('home');
+            }
+        };
+    </script>
 </body>
 </html>
